@@ -1,5 +1,4 @@
 from imread_from_url import imread_from_url
-
 from dust3r import Dust3r, ModelType, get_device, calculate_img_size
 from dust3r.visualization import visualize_output
 
