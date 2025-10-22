@@ -95,10 +95,6 @@ def rescale_depth(depth1 : np.ndarray, depth2 : np.ndarray, mask2 : np.ndarray) 
   print(scale)
   return depth2_full * scale, mask
 
-def print_depth_comparison(depth1 : np.ndarray, depth2 : np.ndarray) :
-  print(depth1)
-
-
 def store_outputs(outputS, outputV, output_dict, frame) -> None :
 
   output_dict[f"visore{frame:04d}"] = {
@@ -122,9 +118,11 @@ def print_outputs(outputS, outputV) -> None :
   print(outputS.intrinsic)
 
 def main():
-  
+
+  FRAME_NUMBER = 300
+
   if len(sys.argv) != 3:
-    print("Uso:\n\t" + sys.argv[0] + " <path_to_folder>/<folder>/ --save-preprocess | --visualize-output | --save-output \ndove folder contiene le cartelle \"visore\" e \"sensore\" che contengono i frame nominati nel seguente modo:\n\t <#frame a 4 cifre>.jpg")  
+    print("Uso:\n\t" + sys.argv[0] + " <path_to_folder>/<folder>/ --visualize-output | --save-output \ndove folder contiene le cartelle \"visore\" e \"sensore\" che contengono i frame nominati nel seguente modo:\n\t <#frame a 4 cifre>.jpg")  
     exit()
 
   # Model parameters
@@ -135,18 +133,17 @@ def main():
   
   if sys.argv[2] == '--visualize-output' :
     vis = RRVisualizer()
-    pass
   first_call = True 
   output_dict = dict()
   are_frames_matched = False
 
-  for frame in range(1,297) :
+  for frame in range(1,FRAME_NUMBER) :
+
     print(f"Iterazione numero {frame}")
     img_visore_rel_path = sys.argv[1] + f"visore/{frame:04d}.jpg"
     img_sensore_path = sys.argv[1] + f"sensore/{frame:04d}.jpg"
     img_depth_path = sys.argv[1] + f"depths/depth_{frame:04d}.png"
     
-
     frameV = cv2.imread(img_visore_rel_path)
     frameS = cv2.imread(img_sensore_path)
     depthS = cv2.imread(img_depth_path,  cv2.IMREAD_UNCHANGED)
@@ -160,30 +157,26 @@ def main():
       dust3r, width, height = dust3r_setup(frameS.shape[1], frameS.shape[0], device, input_size, model_type, conf_threshold)
       print(f"---Setup iniziale ---\nDimensioni Dust3r : {width}, {height},\nImmagini usate :" + img_sensore_path +" "+ img_visore_rel_path + f"\nDimensioni originali : {frameS.shape}{frameV.shape}")
 
-    if sys.argv[2] != '--save-preprocess':
+    outputS, outputV = dust3r(frameS, frameV) # Il primo passato va all'origone
+    print_outputs(outputS, outputV)
+    store_outputs(outputS, outputV, output_dict, frame)
 
-      outputS, outputV = dust3r(frameS, frameV) # Il primo passato va all'origone
-      print_outputs(outputS, outputV)
-      store_outputs(outputS, outputV, output_dict, frame)
+    id = np.eye(outputS.pose.shape[0])
+    are_frames_matched = not (np.allclose(outputS.pose, id) and np.allclose(outputV.pose, id))
+    
+    if are_frames_matched :
 
-      id = np.eye(outputS.pose.shape[0])
-      are_frames_matched = not (np.allclose(outputS.pose, id) and np.allclose(outputV.pose, id))
-      
-      if are_frames_matched :
+      depthSensArr = np.asarray(depthS)
+      matchesS, _ = find_point_matches(outputS, outputV, conf_threshold)
 
-        depthSensArr = np.asarray(depthS)
-        matchesS, _ = find_point_matches(outputS, outputV, conf_threshold)
+      maskMatchS = create_mask_from_matches(matchesS, *outputS.input.shape[0:2])
+      scaledDepthOut, mask = rescale_depth(depthSensArr, outputS.depth_map*1000., maskMatchS)
 
-        maskMatchS = create_mask_from_matches(matchesS, *outputS.input.shape[0:2])
-        scaledDepthOut, mask = rescale_depth(depthSensArr, outputS.depth_map*1000., maskMatchS)
+      if sys.argv[2] == '--save-output' :
+        save_masked_map(sys.argv[1] + f"dust_match_errors/{frame:04d}.npz", scaledDepthOut - depthSensArr, mask)
 
-        if sys.argv[2] == '--save-output' :
-          save_masked_map(sys.argv[1] + f"dust_match_errors/{frame:04d}.npz", scaledDepthOut - depthSensArr, mask)
-
-      else :
-
-        print("No match for this couple of frames")
-
+    else :
+      print("No match for this couple of frames")
 
     if sys.argv[2] == '--visualize-output' :
 
@@ -197,12 +190,6 @@ def main():
         vis.visualize_3dcloud_from_path("Realsense/pts3d", img_depth_path, img_sensore_path)
 
       input("Waiting to continue...")
-
-
-    elif sys.argv[2] == '--save-preprocess' :
-
-        cv2.imwrite(f"./preprocessed/visore/{frame:04d}.jpg", preprocess(frameV, width, height, device)[1])
-        cv2.imwrite(f"./preprocessed/sensore/{frame:04d}.jpg", preprocess(frameS, width, height, device)[1])
 
   if sys.argv[2] == '--save-output' :
     with open("pose_dust3r.yaml", "w") as f:
