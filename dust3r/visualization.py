@@ -8,7 +8,7 @@ def init_visualizer():
     global is_visualizer_init
     if is_visualizer_init:
         return
-    rr.init("Dust3r Visualizer", spawn=True)
+    rr.init("Dust3r Visualizer", spawn=True, recording_id="dust3r_vs_realdepth")
     is_visualizer_init = True
 
 def visualize_output(output1: Output,
