@@ -13,11 +13,22 @@ class RRVisualizer :
 
     def __init__(self):
         rr.init("Dust3r Visualizer", spawn=True, recording_id="dust3r_vs_realdepth")
-        self.intrinsics = o3d.camera.PinholeCameraIntrinsic(
-                o3d.camera.PinholeCameraIntrinsic(
-                    1280, 720, 907.592041015625, 
-                    906.7337036132812, 647.9879760742188, 371.9378967285156
+        self.intrinsics_info = o3d.camera.PinholeCameraIntrinsic(
+                o3d.camera.PinholeCameraIntrinsic(640, 480,
+                    383.8907470703125, 383.4200744628906,
+                    317.5147705078125, 243.79476928710938
                 ))
+        self.intrinsics_calc = o3d.camera.PinholeCameraIntrinsic(
+                o3d.camera.PinholeCameraIntrinsic(512, 384,
+                    465.38876, 465.38876,
+                    256, 192
+                ))
+        #------------- vecchia realsense --------------
+        # self.intrinsics = o3d.camera.PinholeCameraIntrinsic(
+        #         o3d.camera.PinholeCameraIntrinsic(
+        #             1280, 720, 907.592041015625, 
+        #             906.7337036132812, 647.9879760742188, 371.9378967285156
+        #         ))
 
     def visualize_3dcloud_from_path(self,
                         name : str,
@@ -34,7 +45,7 @@ class RRVisualizer :
             )
 
         pcd = o3d.geometry.PointCloud.create_from_rgbd_image(rgbd, 
-            self.intrinsics)
+            self.intrinsics_info)
 
         rr.log(name, rr.Points3D(np.asarray(pcd.points), colors = np.asarray(pcd.colors)))
     
@@ -49,7 +60,7 @@ class RRVisualizer :
             )
 
         pcd = o3d.geometry.PointCloud.create_from_rgbd_image(rgbd, 
-            self.intrinsics)
+            self.intrinsics_info)
         
         rr.log(name, rr.Points3D(np.asarray(pcd.points), colors = np.asarray(pcd.colors)))
 
