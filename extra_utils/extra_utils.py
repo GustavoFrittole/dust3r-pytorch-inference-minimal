@@ -3,7 +3,6 @@ from dust3r import Dust3r, calculate_img_size
 import numpy as np
 import matplotlib.pyplot as plot
 
-
 def dust3r_setup(width : int, height : int, device, input_size : int, model_type, conf_threshold : float) -> tuple[Dust3r, int, int]:
 
   widthD, heightD = calculate_img_size((width, height), input_size)

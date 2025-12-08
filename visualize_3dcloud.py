@@ -30,7 +30,7 @@ class RRVisualizer :
         #             906.7337036132812, 647.9879760742188, 371.9378967285156
         #         ))
 
-    def visualize_3dcloud_from_path(self,
+    def visualize_3dcloud_from_special_image_path(self,
                         name : str,
                         depthPath : str,
                         framePath : str,
@@ -47,9 +47,36 @@ class RRVisualizer :
         pcd = o3d.geometry.PointCloud.create_from_rgbd_image(rgbd, 
             self.intrinsics_info)
 
+
         rr.log(name, rr.Points3D(np.asarray(pcd.points), colors = np.asarray(pcd.colors)))
+
+    def cloud_form_depth(self, depth : np.ndarray, color : np.ndarray, w, h, fx, fy, cx, cy) -> tuple[np.ndarray, np.ndarray] :
+        """
+        :return: ndarray of points and their respective color
+        """
+        depth_raw = o3d.geometry.Image(depth.astype(np.uint16))
+        color_raw = o3d.geometry.Image(color)
+
+        rgbd = o3d.geometry.RGBDImage.create_from_color_and_depth(
+            color_raw, depth_raw, depth_scale=1000.0, 
+            convert_rgb_to_intensity = False
+            )
+
+        pcd = o3d.geometry.PointCloud.create_from_rgbd_image(rgbd, 
+            o3d.camera.PinholeCameraIntrinsic(
+                o3d.camera.PinholeCameraIntrinsic(
+                    w, h,
+                    fx, fy,
+                    cx, cy
+                )))
+        return np.asarray(pcd.points), np.asarray(pcd.colors)
     
-    def visualize_3dcloud_from_arr(self, name : str, depth : np.ndarray, color : np.ndarray) :
+    def visualize_3dcloud_from_points_and_color(self, name : str, points3d : np.ndarray, colorsArr : np.ndarray) :
+
+        rr.log(name, rr.Points3D(points3d.astype(np.float64), colors = colorsArr))
+
+
+    def visualize_3dcloud_from_special_image_arr(self, name : str, depth : np.ndarray, color : np.ndarray) :
 
         depth_raw = o3d.geometry.Image(depth.astype(np.uint16))
         color_raw = o3d.geometry.Image(color)
@@ -82,8 +109,8 @@ class RRVisualizer :
 
 if __name__ == '__main__' :
 
-        vis = RRVisualizer() 
-        vis.visualize_3dcloud_from_path("./assets/depth_0001.png","./assets/0001.jpg")
+        # vis = RRVisualizer() 
+        # vis.visualize_3dcloud_from_path("./assets/depth_0001.png","./assets/0001.jpg")
 
     #------ modi per importare la dm e verificare il formato --------
     #image = PIL.Image.open("./assets/depth_0001.png")
@@ -96,6 +123,37 @@ if __name__ == '__main__' :
     #-----------------------------------------------------------------
 
 
+    depth_raw = o3d.io.read_image("./assets/depth_0001b.png")
+    color_raw = o3d.io.read_image("./assets/0001b.jpg")
+    print(type(depth_raw))
+    print(type(color_raw))
+    
+    rgbd = o3d.geometry.RGBDImage.create_from_color_and_depth(
+        color_raw, depth_raw, depth_scale=1000.0, 
+        convert_rgb_to_intensity = False
+        )
+
+    pcd = o3d.geometry.PointCloud.create_from_rgbd_image(rgbd, 
+        o3d.camera.PinholeCameraIntrinsic(
+                o3d.camera.PinholeCameraIntrinsic(640, 480,
+                    383.8907470703125, 383.4200744628906,
+                    317.5147705078125, 243.79476928710938
+                )))
+    plane_model, inliers = pcd.segment_plane(distance_threshold=0.01,
+                                            ransac_n=3,
+                                            num_iterations=1000,
+                                            probability=0.9999)
+    print( plane_model )
+    #print(f"Plane equation: {a:.2f}x + {b:.2f}y + {c:.2f}z + {d:.2f} = 0")
+
+    inlier_cloud = pcd.select_by_index(inliers)
+    inlier_cloud = inlier_cloud.paint_uniform_color([1.0, 0, 0])
+    outlier_cloud = pcd.select_by_index(inliers, invert=True)
+    o3d.visualization.draw_geometries([inlier_cloud, outlier_cloud],
+                                    zoom=0.8,
+                                    front=[-0.4999, -0.1659, -0.8499],
+                                    lookat=[2.1813, 2.0619, 2.0999],
+                                    up=[0.1204, -0.9852, 0.1215])
     #--------- visualizzazione con open3d -----------
     # vis = o3d.visualization.Visualizer()
     # vis.create_window(visible=True)
